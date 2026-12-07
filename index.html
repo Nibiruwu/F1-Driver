@@ -1,0 +1,1632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Furycube F1 WebHID Configurator</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --surface: #131722;
+      --surface-2: #1b2131;
+      --surface-hover: #252d42;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #eef2ff;
+      --text-muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-hover: #fbbf24;
+      --accent-text: #0b0d12;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(245, 158, 11, 0.12), transparent 60%),
+        radial-gradient(700px 500px at 90% 0%, rgba(99, 102, 241, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      padding: 28px 18px 48px;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.14);
+      color: var(--accent-hover);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      letter-spacing: 0.02em;
+    }
+
+    .brand p {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.08s ease;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 700;
+      font-size: 0.9rem;
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.22);
+    }
+
+    .banner {
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.86rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .banner.hidden { display: none; }
+    .banner.info { border-color: rgba(99, 102, 241, 0.35); background: rgba(99, 102, 241, 0.10); }
+    .banner.success { border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.10); color: #bbf7d0; }
+    .banner.warn { border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.11); color: #fde68a; }
+    .banner.error { border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.12); color: #fecaca; }
+
+    .device-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 22px;
+      padding: 14px 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.86rem;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #475569;
+      display: inline-block;
+      margin-right: 7px;
+      box-shadow: 0 0 0 3px rgba(71, 85, 105, 0.25);
+    }
+
+    .status-dot.connected {
+      background: var(--success);
+      box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+    }
+
+    .meta-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+    }
+
+    .meta-item strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 780px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card.full { grid-column: 1 / -1; }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .card-desc {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .pill-readout {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--accent-hover);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .seg-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 5px;
+      background: var(--surface-2);
+      border-radius: 11px;
+      border: 1px solid var(--border);
+    }
+
+    .seg-btn {
+      flex: 1 1 auto;
+      min-width: 54px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .seg-btn:hover:not(:disabled):not(.active) {
+      background: var(--surface-hover);
+    }
+
+    .seg-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 700;
+    }
+
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .toggle-label {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .toggle-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: #334155;
+      border-radius: 999px;
+      transition: background 0.18s ease;
+      cursor: pointer;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.18s ease;
+    }
+
+    .switch input:checked + .slider {
+      background: var(--accent);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    .switch input:disabled + .slider {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .dpi-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .dpi-count-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .dpi-count-group {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+    }
+
+    .dpi-count-btn {
+      min-width: 32px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .dpi-count-btn:hover:not(:disabled):not(.active) {
+      background: var(--surface-hover);
+    }
+
+    .dpi-count-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+      font-weight: 700;
+    }
+
+    .dpi-presets {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dpi-preset-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .dpi-preset-btn:hover:not(:disabled) {
+      color: var(--text);
+      border-color: var(--border-strong);
+      background: var(--surface-hover);
+    }
+
+    .dpi-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .dpi-row {
+      display: grid;
+      grid-template-columns: 118px 1fr 94px;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dpi-row.active {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.06);
+    }
+
+    @media (max-width: 600px) {
+      .dpi-row {
+        grid-template-columns: 1fr 90px;
+      }
+      .dpi-row input[type="range"] {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .dpi-stage-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-align: left;
+    }
+
+    .dpi-row.active .dpi-stage-btn {
+      background: var(--accent);
+      color: var(--accent-text);
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    .dpi-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.35);
+    }
+
+    .dpi-slider {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .dpi-slider:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    .dpi-input {
+      width: 100%;
+      padding: 6px 9px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .dpi-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .dpi-input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .dpi-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    details.debug {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+    }
+
+    details.debug summary {
+      cursor: pointer;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      user-select: none;
+    }
+
+    .log-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 10px;
+    }
+
+    pre#log {
+      margin-top: 8px;
+      padding: 12px;
+      background: #07090d;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      max-height: 240px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      padding-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>
+          Furycube F1 WebHID Configurator
+          <span class="badge">Clean-Room · MIT</span>
+        </h1>
+        <p>Standalone WebHID utility for Furycube F1 / F1 Phantom (2.4G &amp; Wired) — 0ms debounce &amp; sleep control.</p>
+      </div>
+      <div class="header-actions">
+        <button id="btnConnect" class="btn-primary">Connect Mouse</button>
+        <button id="btnRefresh" class="btn-secondary" disabled>Read from Mouse</button>
+        <button id="btnDisconnect" class="btn-danger" disabled>Disconnect</button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner hidden" role="status"></div>
+
+    <section class="device-bar" aria-label="Device status">
+      <div class="meta-item">
+        <span id="statusDot" class="status-dot"></span>
+        <strong id="deviceName">Not connected</strong>
+      </div>
+      <div class="meta-item">Mode: <strong id="deviceMode">—</strong></div>
+      <div class="meta-item">VID/PID: <strong id="deviceIds">—</strong></div>
+      <div class="meta-item">Profile: <strong id="deviceProfile">—</strong></div>
+      <div class="meta-item">Firmware: <strong id="deviceFirmware">—</strong></div>
+    </section>
+
+    <main class="grid">
+      <!-- Key Debounce Delay -->
+      <section class="card full">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Key Debounce Delay</div>
+            <div class="card-desc">Click debounce time written directly to Report 0x05 byte 10 (value = ms / 2). Includes 0ms and 2ms.</div>
+          </div>
+          <span id="readoutDebounce" class="pill-readout">—</span>
+        </div>
+        <div id="debounceGroup" class="seg-group" role="group" aria-label="Key Debounce Delay"></div>
+        <div class="hint">After every change, the tool reads Report 0x05 back from the mouse to verify whether the firmware accepted or clamped the value.</div>
+      </section>
+
+      <!-- Level 2 Sleep Time -->
+      <section class="card full">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Level 2 Sleep Time (Deep Sleep)</div>
+            <div class="card-desc">Time before deep sleep (requires click to wake). Packed into Report 0x05 high nibbles of bytes 4 &amp; 5 (0–255 min).</div>
+          </div>
+          <span id="readoutSleep2" class="pill-readout">—</span>
+        </div>
+        <div id="sleep2Group" class="seg-group" role="group" aria-label="Level 2 Sleep Time"></div>
+        <div class="hint"><strong>Disable</strong> writes <code>0</code>. If your mouse firmware ignores <code>0</code> and still enters deep sleep, select <strong>255min</strong> (4h 15m) instead.</div>
+      </section>
+
+      <!-- Level 1 Sleep Time -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Level 1 Sleep Time</div>
+            <div class="card-desc">Light idle sleep (wakes on mouse movement). Report 0x05 byte 9 (15-second units on F1).</div>
+          </div>
+          <span id="readoutSleep1" class="pill-readout">—</span>
+        </div>
+        <div id="sleep1Group" class="seg-group" role="group" aria-label="Level 1 Sleep Time"></div>
+      </section>
+
+      <!-- Polling Rate -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Polling Rate</div>
+            <div class="card-desc">USB / 2.4G report rate (Report 0x06).</div>
+          </div>
+          <span id="readoutRate" class="pill-readout">—</span>
+        </div>
+        <div id="rateGroup" class="seg-group" role="group" aria-label="Polling Rate"></div>
+      </section>
+
+      <!-- DPI Settings -->
+      <section class="card full">
+        <div class="card-head">
+          <div>
+            <div class="card-title">DPI Settings</div>
+            <div class="card-desc">Configure 1–6 DPI stages (100–32,000 DPI, step 50) and active stage on Report 0x04.</div>
+          </div>
+          <span id="readoutDpi" class="pill-readout">—</span>
+        </div>
+
+        <div class="dpi-toolbar">
+          <div class="dpi-count-wrap">
+            <span>Stages:</span>
+            <div id="dpiCountGroup" class="dpi-count-group" role="group" aria-label="DPI Stage Count"></div>
+          </div>
+          <div id="dpiPresets" class="dpi-presets" aria-label="Quick DPI presets for active stage"></div>
+        </div>
+
+        <div id="dpiList" class="dpi-list"></div>
+
+        <div class="dpi-footer">
+          <span id="dpiDirtyHint" class="hint">Click a stage button to set it as active, adjust values, then click Apply DPI.</span>
+          <button id="btnApplyDpi" class="btn-primary" disabled>Apply DPI to Mouse</button>
+        </div>
+      </section>
+
+      <!-- Sensor Tuning -->
+      <section class="card full">
+        <div class="card-head">
+          <div>
+            <div class="card-title">Sensor Parameters</div>
+            <div class="card-desc">Modifies only the sensor flags inside Report 0x04 while preserving all existing DPI stages &amp; colors untouched.</div>
+          </div>
+          <span id="readoutSensor" class="pill-readout">—</span>
+        </div>
+        <div class="toggle-list">
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Line Straightening (Angle Snapping)</div>
+              <div class="toggle-sub">Smooths slight jitter when moving horizontally or vertically.</div>
+            </div>
+            <label class="switch">
+              <input id="toggleAngle" type="checkbox" disabled />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="toggle-label">Ripple Correction</div>
+              <div class="toggle-sub">Reduces wave-like jitter at high CPI / movement speeds.</div>
+            </div>
+            <label class="switch">
+              <input id="toggleRipple" type="checkbox" disabled />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <details class="debug">
+      <summary>HID Protocol Debug Log</summary>
+      <div class="log-actions">
+        <button id="btnClearLog" class="btn-secondary" style="padding:5px 10px;font-size:0.76rem;">Clear Log</button>
+      </div>
+      <pre id="log">Ready. Connect your Furycube F1 (2.4G receiver or wired USB) in Chrome or Edge.</pre>
+    </details>
+
+    <footer>
+      Runs 100% locally in your browser via WebHID. No data is sent to any server. Use 2.4G receiver or wired USB (Bluetooth is not supported by WebHID).
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // ── Supported Furycube F1 USB IDs ──────────────────────────────────────
+      const VENDOR_ID = 0x1D57;
+      const PID_24G = 0xFA60;
+      const PID_WIRED = 0x22C2;
+      const COMM_USAGE_PAGE = 0x000B;
+      const COMM_USAGE = 0x0000;
+
+      const HID_FILTERS = [
+        { vendorId: VENDOR_ID, productId: PID_24G },
+        { vendorId: VENDOR_ID, productId: PID_WIRED },
+      ];
+
+      // ── UI Option Tables ───────────────────────────────────────────────────
+      const DEBOUNCE_OPTIONS = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20].map((ms) => ({
+        value: ms,
+        label: `${ms}ms`,
+      }));
+
+      const SLEEP2_OPTIONS = [
+        { value: 0, label: "Disable" },
+        { value: 1, label: "1min" },
+        { value: 2, label: "2min" },
+        { value: 3, label: "3min" },
+        { value: 5, label: "5min" },
+        { value: 10, label: "10min" },
+        { value: 15, label: "15min" },
+        { value: 20, label: "20min" },
+        { value: 30, label: "30min" },
+        { value: 60, label: "60min" },
+        { value: 255, label: "255min" },
+      ];
+
+      // On F1, Report 0x05 byte 9 is in 15-second increments (1 = 15s, 2 = 30s, 4 = 1min, ...).
+      const SLEEP1_OPTIONS = [
+        { value: 0, label: "Disable" },
+        { value: 1, label: "15s" },
+        { value: 2, label: "30s" },
+        { value: 4, label: "1min" },
+        { value: 8, label: "2min" },
+        { value: 12, label: "3min" },
+        { value: 20, label: "5min" },
+        { value: 40, label: "10min" },
+        { value: 60, label: "15min" },
+      ];
+
+      const RATE_OPTIONS = [
+        { value: 8, label: "125Hz" },
+        { value: 4, label: "250Hz" },
+        { value: 2, label: "500Hz" },
+        { value: 1, label: "1000Hz" },
+      ];
+
+      const DPI_MIN = 100;
+      const DPI_MAX = 32000;
+      const DPI_STEP = 50;
+      const DPI_MAX_STAGES = 6;
+      const DPI_PRESETS = [400, 800, 1200, 1600, 2400, 3200];
+      const DEFAULT_DPI_COLORS = ["#FFFF00", "#00FFFF", "#00FF00", "#FF00FF", "#0000FF", "#FF0000"];
+
+      // ── App State ──────────────────────────────────────────────────────────
+      const state = {
+        device: null,
+        busy: false,
+        profileId: 1,
+        firmware: null,
+        rawReport5: null, // Uint8Array(15)
+        rawReport4: null, // Uint8Array(56)
+        debounceMs: null,
+        sleep1Units: null,
+        sleep2Min: null,
+        reportRate: null,
+        angleSnapping: null,
+        rippleCorrection: null,
+        dpiCount: 6,
+        dpiIndex: 0,
+        dpiValues: [800, 1600, 2400, 3200, 4000, 32000],
+        dpiColors: [...DEFAULT_DPI_COLORS],
+        dpiDirty: false,
+      };
+
+      // ── DOM References ─────────────────────────────────────────────────────
+      const $ = (id) => document.getElementById(id);
+      const el = {
+        btnConnect: $("btnConnect"),
+        btnRefresh: $("btnRefresh"),
+        btnDisconnect: $("btnDisconnect"),
+        btnClearLog: $("btnClearLog"),
+        banner: $("banner"),
+        statusDot: $("statusDot"),
+        deviceName: $("deviceName"),
+        deviceMode: $("deviceMode"),
+        deviceIds: $("deviceIds"),
+        deviceProfile: $("deviceProfile"),
+        deviceFirmware: $("deviceFirmware"),
+        readoutDebounce: $("readoutDebounce"),
+        readoutSleep1: $("readoutSleep1"),
+        readoutSleep2: $("readoutSleep2"),
+        readoutRate: $("readoutRate"),
+        readoutDpi: $("readoutDpi"),
+        readoutSensor: $("readoutSensor"),
+        debounceGroup: $("debounceGroup"),
+        sleep1Group: $("sleep1Group"),
+        sleep2Group: $("sleep2Group"),
+        rateGroup: $("rateGroup"),
+        dpiCountGroup: $("dpiCountGroup"),
+        dpiPresets: $("dpiPresets"),
+        dpiList: $("dpiList"),
+        dpiDirtyHint: $("dpiDirtyHint"),
+        btnApplyDpi: $("btnApplyDpi"),
+        toggleAngle: $("toggleAngle"),
+        toggleRipple: $("toggleRipple"),
+        log: $("log"),
+      };
+
+      // ── Helpers ────────────────────────────────────────────────────────────
+      const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      function hex(arr) {
+        return Array.from(arr, (b) => b.toString(16).padStart(2, "0").toUpperCase()).join(" ");
+      }
+
+      function logLine(msg) {
+        const ts = new Date().toLocaleTimeString([], { hour12: false });
+        el.log.textContent += `\n[${ts}] ${msg}`;
+        el.log.scrollTop = el.log.scrollHeight;
+      }
+
+      function showBanner(type, text) {
+        el.banner.className = `banner ${type}`;
+        el.banner.textContent = text;
+      }
+
+      function hideBanner() {
+        el.banner.className = "banner hidden";
+      }
+
+      function formatSleep1(units) {
+        if (units === null || units === undefined) return "—";
+        if (units === 0) return "Disabled (0)";
+        const secs = units * 15;
+        if (secs < 60) return `${secs}s (raw ${units})`;
+        const mins = secs / 60;
+        return `${Number.isInteger(mins) ? mins : mins.toFixed(2)}min (raw ${units})`;
+      }
+
+      function formatSleep2(mins) {
+        if (mins === null || mins === undefined) return "—";
+        if (mins === 0) return "Disabled (0)";
+        return `${mins}min`;
+      }
+
+      function formatRate(code) {
+        const hit = RATE_OPTIONS.find((r) => r.value === code);
+        return hit ? hit.label : code == null ? "—" : `code ${code}`;
+      }
+
+      function isCommInterface(dev) {
+        return (
+          dev.vendorId === VENDOR_ID &&
+          (dev.productId === PID_24G || dev.productId === PID_WIRED) &&
+          Array.isArray(dev.collections) &&
+          dev.collections.some((c) => c.usagePage === COMM_USAGE_PAGE && c.usage === COMM_USAGE)
+        );
+      }
+
+      // ── Low-level WebHID Feature Report Transport ──────────────────────────
+      async function sendFeature(reportId, fullPacket) {
+        if (!state.device || !state.device.opened) throw new Error("Mouse is not connected.");
+        const payload = new Uint8Array(fullPacket.slice(1));
+        let lastErr;
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            logLine(`TX Feature 0x${reportId.toString(16).padStart(2, "0").toUpperCase()} (${fullPacket.length}B): ${hex(fullPacket)}`);
+            await state.device.sendFeatureReport(reportId, payload);
+            return;
+          } catch (err) {
+            lastErr = err;
+            logLine(`TX retry ${attempt} failed: ${err.message}`);
+            if (attempt < 2) await delay(120);
+          }
+        }
+        throw lastErr;
+      }
+
+      async function receiveFeature(reportId) {
+        if (!state.device || !state.device.opened) throw new Error("Mouse is not connected.");
+        const view = await state.device.receiveFeatureReport(reportId);
+        const bytes = new Uint8Array(view.buffer, view.byteOffset, view.byteLength);
+        logLine(`RX Feature 0x${reportId.toString(16).padStart(2, "0").toUpperCase()} (${bytes.length}B): ${hex(bytes)}`);
+        return bytes;
+      }
+
+      async function getConfig(reportId, expectedLen, profileId = 1) {
+        const req = [
+          0xA0,
+          reportId,
+          expectedLen & 0xFF,
+          (expectedLen >> 8) & 0xFF,
+          profileId,
+          0,
+          0,
+          0,
+        ];
+
+        for (let attempt = 1; attempt <= 5; attempt++) {
+          try {
+            await sendFeature(0xA0, req);
+
+            let ready = false;
+            for (let poll = 0; poll < 6; poll++) {
+              await delay(160);
+              try {
+                const status = await receiveFeature(0xA0);
+                if (status[0] === 0xA0 && status[1] === 1) {
+                  ready = true;
+                  break;
+                }
+              } catch (_) {
+                // Keep polling until ready
+              }
+            }
+
+            if (!ready) throw new Error(`Device not ready for report 0x${reportId.toString(16)}`);
+
+            await delay(120);
+            const data = await receiveFeature(reportId);
+            if (!data || data.length < expectedLen || data[0] !== reportId) {
+              throw new Error(`Unexpected response for report 0x${reportId.toString(16)} (len=${data ? data.length : 0})`);
+            }
+            return new Uint8Array(data.slice(0, expectedLen));
+          } catch (err) {
+            logLine(`getConfig(0x${reportId.toString(16)}) attempt ${attempt} failed: ${err.message}`);
+            if (attempt < 5) await delay(260);
+            else throw err;
+          }
+        }
+      }
+
+      async function readFirmwareVersion() {
+        await sendFeature(0xA0, [0xA0, 11, 8, 0, 0, 0, 0, 0]);
+        await delay(250);
+        const data = await receiveFeature(11);
+        if (data.length >= 4 && data[0] === 11) {
+          return `${data[2]}.${String(data[3]).padStart(2, "0")}`;
+        }
+        return null;
+      }
+
+      // ── Report 0x05: Debounce & Sleep ──────────────────────────────────────
+      function parseReport5(raw) {
+        const sleep2Hi = (raw[4] >> 4) & 0x0F;
+        const sleep2Lo = (raw[5] >> 4) & 0x0F;
+        return {
+          sleep1Units: raw[9],
+          sleep2Min: (sleep2Hi << 4) | sleep2Lo,
+          debounceMs: raw[10] * 2,
+        };
+      }
+
+      function buildReport5({ debounceMs, sleep1Units, sleep2Min }) {
+        const d = state.rawReport5
+          ? new Uint8Array(state.rawReport5)
+          : new Uint8Array([5, 15, state.profileId, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0, 0]);
+
+        d[0] = 5;
+        d[1] = 15;
+        d[2] = state.profileId;
+        d[4] = (d[4] & 0x0F) | (sleep2Min & 0xF0);
+        d[5] = (d[5] & 0x0F) | ((sleep2Min & 0x0F) << 4);
+        d[9] = sleep1Units & 0xFF;
+        d[10] = Math.round(debounceMs / 2) & 0xFF;
+
+        let sum = 0;
+        for (let i = 3; i < 11; i++) sum += d[i];
+        d[11] = (sum >> 8) & 0xFF;
+        d[12] = sum & 0xFF;
+        d[13] = 0;
+        d[14] = 0;
+        return d;
+      }
+
+      async function writeReport5AndVerify(patch, label) {
+        if (!state.device || state.busy) return;
+        setBusy(true);
+        try {
+          const next = {
+            debounceMs: patch.debounceMs ?? state.debounceMs ?? 4,
+            sleep1Units: patch.sleep1Units ?? state.sleep1Units ?? 1,
+            sleep2Min: patch.sleep2Min ?? state.sleep2Min ?? 10,
+          };
+
+          showBanner("info", `Writing ${label} to mouse...`);
+          const packet = buildReport5(next);
+          await sendFeature(5, packet);
+          await delay(350);
+
+          // Read back from hardware to confirm what the firmware actually stored
+          const verifiedRaw = await getConfig(5, 15, state.profileId);
+          state.rawReport5 = verifiedRaw;
+          const actual = parseReport5(verifiedRaw);
+          state.debounceMs = actual.debounceMs;
+          state.sleep1Units = actual.sleep1Units;
+          state.sleep2Min = actual.sleep2Min;
+
+          const mismatches = [];
+          if (patch.debounceMs !== undefined && actual.debounceMs !== patch.debounceMs) {
+            mismatches.push(`debounce: sent ${patch.debounceMs}ms, mouse stored ${actual.debounceMs}ms`);
+          }
+          if (patch.sleep1Units !== undefined && actual.sleep1Units !== patch.sleep1Units) {
+            mismatches.push(`Level 1 sleep: sent raw ${patch.sleep1Units}, mouse stored raw ${actual.sleep1Units}`);
+          }
+          if (patch.sleep2Min !== undefined && actual.sleep2Min !== patch.sleep2Min) {
+            mismatches.push(`Level 2 sleep: sent ${patch.sleep2Min}min, mouse stored ${actual.sleep2Min}min`);
+          }
+
+          if (mismatches.length > 0) {
+            showBanner("warn", `Firmware modified value: ${mismatches.join("; ")}.`);
+          } else {
+            showBanner("success", `Saved & verified on mouse: ${label}.`);
+          }
+        } catch (err) {
+          logLine(`Error writing Report 0x05: ${err.message}`);
+          showBanner("error", `Failed to update ${label}: ${err.message}`);
+        } finally {
+          setBusy(false);
+          render();
+        }
+      }
+
+      // ── Report 0x06: Polling Rate ──────────────────────────────────────────
+      async function writeReportRate(rateCode) {
+        if (!state.device || state.busy) return;
+        setBusy(true);
+        try {
+          showBanner("info", `Setting polling rate to ${formatRate(rateCode)}...`);
+          const packet = new Uint8Array([
+            6,
+            9,
+            state.profileId,
+            rateCode & 0xFF,
+            (~rateCode) & 0xFF,
+            0,
+            0,
+            0,
+            0,
+          ]);
+          await sendFeature(6, packet);
+          await delay(350);
+
+          const verified = await getConfig(6, 9, state.profileId);
+          state.reportRate = verified[3];
+          if (state.reportRate === rateCode) {
+            showBanner("success", `Saved & verified polling rate: ${formatRate(state.reportRate)}.`);
+          } else {
+            showBanner("warn", `Sent ${formatRate(rateCode)}, mouse returned ${formatRate(state.reportRate)}.`);
+          }
+        } catch (err) {
+          logLine(`Error writing Report 0x06: ${err.message}`);
+          showBanner("error", `Failed to set polling rate: ${err.message}`);
+        } finally {
+          setBusy(false);
+          render();
+        }
+      }
+
+      // ── Report 0x04: DPI & Sensor Flags ────────────────────────────────────
+      function clampDpi(val) {
+        const num = Number(val);
+        if (!Number.isFinite(num)) return 800;
+        const snapped = Math.round(num / DPI_STEP) * DPI_STEP;
+        return Math.max(DPI_MIN, Math.min(DPI_MAX, snapped));
+      }
+
+      function parseReport4(raw) {
+        const mask = raw[5];
+        let count = 0;
+        for (let i = 0; i < DPI_MAX_STAGES; i++) {
+          if (mask & (1 << i)) count++;
+        }
+        if (count < 1) count = 1;
+
+        const values = [];
+        const colors = [];
+        for (let i = 0; i < DPI_MAX_STAGES; i++) {
+          const val = (raw[16 + i] << 8) | raw[8 + i];
+          values.push(val >= DPI_MIN && val <= DPI_MAX ? val : state.dpiValues[i] || 800);
+          const ci = 25 + 3 * i;
+          const color = `#${raw[ci].toString(16).padStart(2, "0")}${raw[ci + 1].toString(16).padStart(2, "0")}${raw[ci + 2].toString(16).padStart(2, "0")}`;
+          colors.push(color);
+        }
+
+        const idx = Math.max(0, Math.min(count - 1, (raw[24] || 1) - 1));
+        return {
+          angleSnapping: raw[3] === 1,
+          rippleCorrection: raw[4] === 1,
+          dpiCount: count,
+          dpiIndex: idx,
+          dpiValues: values,
+          dpiColors: colors,
+        };
+      }
+
+      function buildReport4({ angleSnapping, rippleCorrection, dpiCount, dpiIndex, dpiValues }) {
+        const d = state.rawReport4 ? new Uint8Array(state.rawReport4) : new Uint8Array(56);
+        const count = Math.max(1, Math.min(DPI_MAX_STAGES, dpiCount));
+        const activeIdx = Math.max(0, Math.min(count - 1, dpiIndex));
+        const masks = [1, 3, 7, 15, 31, 63];
+
+        d[0] = 4;
+        d[1] = 56;
+        d[2] = state.profileId;
+        d[3] = angleSnapping ? 1 : 0;
+        d[4] = rippleCorrection ? 1 : 0;
+        d[5] = masks[count - 1];
+        d[6] = 0;
+        d[7] = 0;
+
+        for (let i = 0; i < 8; i++) {
+          if (i < count) {
+            const v = clampDpi(dpiValues[i]);
+            d[8 + i] = v & 0xFF;
+            d[16 + i] = (v >> 8) & 0xFF;
+          } else {
+            d[8 + i] = 0;
+            d[16 + i] = 0;
+          }
+        }
+
+        d[24] = activeIdx + 1;
+        if (!d[49] || d[49] > 3) d[49] = 1;
+
+        let sum = 0;
+        for (let i = 3; i < 50; i++) sum += d[i];
+        d[50] = (sum >> 8) & 0xFF;
+        d[51] = sum & 0xFF;
+        d[52] = 0;
+        d[53] = 0;
+        d[54] = 0;
+        d[55] = 0;
+        return d;
+      }
+
+      async function writeReport4AndVerify(patch, label) {
+        if (!state.device || !state.rawReport4 || state.busy) return;
+        setBusy(true);
+        try {
+          const next = {
+            angleSnapping: patch.angleSnapping ?? state.angleSnapping ?? false,
+            rippleCorrection: patch.rippleCorrection ?? state.rippleCorrection ?? false,
+            dpiCount: patch.dpiCount ?? state.dpiCount,
+            dpiIndex: patch.dpiIndex ?? state.dpiIndex,
+            dpiValues: patch.dpiValues ?? state.dpiValues,
+          };
+
+          showBanner("info", `Writing ${label} to mouse...`);
+          const packet = buildReport4(next);
+          await sendFeature(4, packet);
+          await delay(420);
+
+          const verified = await getConfig(4, 56, state.profileId);
+          state.rawReport4 = verified;
+          const parsed = parseReport4(verified);
+          state.angleSnapping = parsed.angleSnapping;
+          state.rippleCorrection = parsed.rippleCorrection;
+          state.dpiCount = parsed.dpiCount;
+          state.dpiIndex = parsed.dpiIndex;
+          state.dpiValues = parsed.dpiValues;
+          state.dpiColors = parsed.dpiColors;
+          state.dpiDirty = false;
+
+          showBanner(
+            "success",
+            `Saved & verified: ${label} (Active: Stage ${state.dpiIndex + 1} · ${state.dpiValues[state.dpiIndex]} DPI).`
+          );
+        } catch (err) {
+          logLine(`Error writing Report 0x04: ${err.message}`);
+          showBanner("error", `Failed to update ${label}: ${err.message}`);
+        } finally {
+          setBusy(false);
+          render();
+        }
+      }
+
+      async function writeSensorFlags(patch) {
+        return writeReport4AndVerify(patch, "sensor parameters");
+      }
+
+      async function applyDpiSettings() {
+        return writeReport4AndVerify(
+          {
+            dpiCount: state.dpiCount,
+            dpiIndex: state.dpiIndex,
+            dpiValues: state.dpiValues.map(clampDpi),
+          },
+          "DPI settings"
+        );
+      }
+
+      // ── Full Device Sync ───────────────────────────────────────────────────
+      async function syncFromMouse() {
+        if (!state.device || !state.device.opened) return;
+        setBusy(true);
+        showBanner("info", "Reading current settings from mouse...");
+        try {
+          try {
+            const p = await getConfig(12, 9, 1);
+            state.profileId = p[3] || 1;
+          } catch (err) {
+            logLine(`Profile read fallback to 1: ${err.message}`);
+            state.profileId = 1;
+          }
+
+          try {
+            state.firmware = await readFirmwareVersion();
+          } catch (err) {
+            logLine(`Firmware read skipped: ${err.message}`);
+            state.firmware = null;
+          }
+
+          const raw5 = await getConfig(5, 15, state.profileId);
+          state.rawReport5 = raw5;
+          const parsed5 = parseReport5(raw5);
+          state.debounceMs = parsed5.debounceMs;
+          state.sleep1Units = parsed5.sleep1Units;
+          state.sleep2Min = parsed5.sleep2Min;
+
+          try {
+            const raw6 = await getConfig(6, 9, state.profileId);
+            state.reportRate = raw6[3];
+          } catch (err) {
+            logLine(`Polling rate read skipped: ${err.message}`);
+          }
+
+          try {
+            const raw4 = await getConfig(4, 56, state.profileId);
+            state.rawReport4 = raw4;
+            const parsed4 = parseReport4(raw4);
+            state.angleSnapping = parsed4.angleSnapping;
+            state.rippleCorrection = parsed4.rippleCorrection;
+            state.dpiCount = parsed4.dpiCount;
+            state.dpiIndex = parsed4.dpiIndex;
+            state.dpiValues = parsed4.dpiValues;
+            state.dpiColors = parsed4.dpiColors;
+            state.dpiDirty = false;
+          } catch (err) {
+            logLine(`DPI/sensor config read skipped: ${err.message}`);
+          }
+
+          showBanner(
+            "success",
+            `Connected and synced! Debounce: ${state.debounceMs}ms · Level 2 Sleep: ${formatSleep2(state.sleep2Min)}`
+          );
+        } catch (err) {
+          logLine(`Sync failed: ${err.message}`);
+          showBanner("error", `Connected, but failed to read config: ${err.message}`);
+        } finally {
+          setBusy(false);
+          render();
+        }
+      }
+
+      async function openTargetDevice(candidates) {
+        const comm = candidates.find(isCommInterface);
+        if (!comm) {
+          logLine(`Authorized devices (${candidates.length}), but none exposed usagePage 0x000B / usage 0x0000.`);
+          candidates.forEach((d, idx) => {
+            const cols = (d.collections || [])
+              .map((c) => `0x${c.usagePage.toString(16)}/0x${c.usage.toString(16)}`)
+              .join(", ");
+            logLine(`  [${idx}] ${d.productName} (0x${d.vendorId.toString(16)}:0x${d.productId.toString(16)}) cols=[${cols}]`);
+          });
+          throw new Error("Could not find the F1 HID control interface (usagePage 0x000B). Make sure the mouse is connected via 2.4G dongle or USB cable.");
+        }
+
+        if (state.device && state.device !== comm && state.device.opened) {
+          await state.device.close();
+        }
+
+        if (!comm.opened) {
+          await comm.open();
+        }
+        state.device = comm;
+        logLine(`Opened ${comm.productName} (VID 0x${comm.vendorId.toString(16).toUpperCase()}, PID 0x${comm.productId.toString(16).toUpperCase()})`);
+        await syncFromMouse();
+      }
+
+      async function connectMouse() {
+        if (!("hid" in navigator)) {
+          showBanner("error", "WebHID is not available. Use Chrome or Edge over HTTPS (or localhost).");
+          return;
+        }
+        try {
+          logLine("Requesting WebHID device permission...");
+          const picked = await navigator.hid.requestDevice({ filters: HID_FILTERS });
+          if (!picked || picked.length === 0) {
+            logLine("Device picker cancelled.");
+            return;
+          }
+          // Check both the returned interfaces and all currently authorized interfaces
+          const allAuthorized = await navigator.hid.getDevices();
+          const pool = [...picked, ...allAuthorized];
+          await openTargetDevice(pool);
+        } catch (err) {
+          logLine(`Connection error: ${err.message}`);
+          showBanner("error", err.message);
+          render();
+        }
+      }
+
+      async function disconnectMouse() {
+        if (state.device) {
+          try {
+            if (state.device.opened) await state.device.close();
+          } catch (_) {}
+          logLine("Disconnected.");
+        }
+        state.device = null;
+        state.rawReport5 = null;
+        state.rawReport4 = null;
+        state.debounceMs = null;
+        state.sleep1Units = null;
+        state.sleep2Min = null;
+        state.reportRate = null;
+        state.angleSnapping = null;
+        state.rippleCorrection = null;
+        state.dpiDirty = false;
+        state.firmware = null;
+        hideBanner();
+        render();
+      }
+
+      function setBusy(v) {
+        state.busy = v;
+        render();
+      }
+
+      // ── Render UI ──────────────────────────────────────────────────────────
+      function buildSegmentedGroup(container, options, currentVal, disabled, onSelect) {
+        container.innerHTML = "";
+        options.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "seg-btn" + (currentVal === opt.value ? " active" : "");
+          btn.textContent = opt.label;
+          btn.disabled = disabled;
+          btn.addEventListener("click", () => onSelect(opt.value));
+          container.appendChild(btn);
+        });
+      }
+
+      function render() {
+        const connected = Boolean(state.device && state.device.opened);
+        const controlsDisabled = !connected || state.busy;
+
+        el.btnConnect.disabled = state.busy || !("hid" in navigator);
+        el.btnRefresh.disabled = controlsDisabled;
+        el.btnDisconnect.disabled = !connected || state.busy;
+
+        el.statusDot.className = connected ? "status-dot connected" : "status-dot";
+        el.deviceName.textContent = connected ? state.device.productName || "Furycube F1" : "Not connected";
+        el.deviceMode.textContent = connected
+          ? state.device.productId === PID_24G
+            ? "2.4G Wireless"
+            : "Wired USB"
+          : "—";
+        el.deviceIds.textContent = connected
+          ? `0x${state.device.vendorId.toString(16).toUpperCase()}:0x${state.device.productId.toString(16).toUpperCase()}`
+          : "—";
+        el.deviceProfile.textContent = connected ? `#${state.profileId}` : "—";
+        el.deviceFirmware.textContent = connected ? state.firmware || "—" : "—";
+
+        el.readoutDebounce.textContent = state.debounceMs !== null ? `${state.debounceMs}ms` : "—";
+        el.readoutSleep1.textContent = formatSleep1(state.sleep1Units);
+        el.readoutSleep2.textContent = formatSleep2(state.sleep2Min);
+        el.readoutRate.textContent = formatRate(state.reportRate);
+        el.readoutDpi.textContent = state.rawReport4
+          ? `Stage ${state.dpiIndex + 1}/${state.dpiCount} · ${state.dpiValues[state.dpiIndex]} DPI`
+          : "—";
+        el.readoutSensor.textContent =
+          state.rawReport4
+            ? `Angle: ${state.angleSnapping ? "ON" : "OFF"} · Ripple: ${state.rippleCorrection ? "ON" : "OFF"}`
+            : "—";
+
+        buildSegmentedGroup(
+          el.debounceGroup,
+          DEBOUNCE_OPTIONS,
+          state.debounceMs,
+          controlsDisabled,
+          (ms) => writeReport5AndVerify({ debounceMs: ms }, `Debounce ${ms}ms`)
+        );
+
+        buildSegmentedGroup(
+          el.sleep2Group,
+          SLEEP2_OPTIONS,
+          state.sleep2Min,
+          controlsDisabled,
+          (mins) =>
+            writeReport5AndVerify(
+              { sleep2Min: mins },
+              mins === 0 ? "Level 2 Sleep Disabled" : `Level 2 Sleep ${mins}min`
+            )
+        );
+
+        buildSegmentedGroup(
+          el.sleep1Group,
+          SLEEP1_OPTIONS,
+          state.sleep1Units,
+          controlsDisabled,
+          (units) =>
+            writeReport5AndVerify(
+              { sleep1Units: units },
+              `Level 1 Sleep ${formatSleep1(units)}`
+            )
+        );
+
+        buildSegmentedGroup(
+          el.rateGroup,
+          RATE_OPTIONS,
+          state.reportRate,
+          controlsDisabled,
+          (rateCode) => writeReportRate(rateCode)
+        );
+
+        const sensorReady = connected && Boolean(state.rawReport4) && !state.busy;
+        renderDpiControls(sensorReady);
+        el.toggleAngle.checked = Boolean(state.angleSnapping);
+        el.toggleAngle.disabled = !sensorReady;
+        el.toggleRipple.checked = Boolean(state.rippleCorrection);
+        el.toggleRipple.disabled = !sensorReady;
+      }
+
+      function renderDpiControls(enabled) {
+        // Stage count selector (1..6)
+        el.dpiCountGroup.innerHTML = "";
+        for (let n = 1; n <= DPI_MAX_STAGES; n++) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "dpi-count-btn" + (state.dpiCount === n ? " active" : "");
+          btn.textContent = String(n);
+          btn.disabled = !enabled;
+          btn.addEventListener("click", () => {
+            state.dpiCount = n;
+            if (state.dpiIndex >= n) state.dpiIndex = n - 1;
+            state.dpiDirty = true;
+            render();
+          });
+          el.dpiCountGroup.appendChild(btn);
+        }
+
+        // Quick presets for the currently active stage
+        el.dpiPresets.innerHTML = "";
+        DPI_PRESETS.forEach((preset) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "dpi-preset-btn";
+          btn.textContent = `${preset}`;
+          btn.title = `Set Stage ${state.dpiIndex + 1} to ${preset} DPI`;
+          btn.disabled = !enabled;
+          btn.addEventListener("click", () => {
+            state.dpiValues[state.dpiIndex] = preset;
+            state.dpiDirty = true;
+            render();
+          });
+          el.dpiPresets.appendChild(btn);
+        });
+
+        // DPI stage rows
+        el.dpiList.innerHTML = "";
+        for (let i = 0; i < state.dpiCount; i++) {
+          const row = document.createElement("div");
+          row.className = "dpi-row" + (state.dpiIndex === i ? " active" : "");
+
+          const stageBtn = document.createElement("button");
+          stageBtn.type = "button";
+          stageBtn.className = "dpi-stage-btn";
+          stageBtn.disabled = !enabled;
+          stageBtn.innerHTML = `<span class="dpi-dot" style="background:${state.dpiColors[i] || DEFAULT_DPI_COLORS[i]}"></span>Stage ${i + 1}`;
+          stageBtn.addEventListener("click", () => {
+            state.dpiIndex = i;
+            state.dpiDirty = true;
+            render();
+          });
+
+          const slider = document.createElement("input");
+          slider.type = "range";
+          slider.className = "dpi-slider";
+          slider.min = String(DPI_MIN);
+          slider.max = String(DPI_MAX);
+          slider.step = String(DPI_STEP);
+          slider.value = String(state.dpiValues[i]);
+          slider.disabled = !enabled;
+
+          const numInput = document.createElement("input");
+          numInput.type = "number";
+          numInput.className = "dpi-input";
+          numInput.min = String(DPI_MIN);
+          numInput.max = String(DPI_MAX);
+          numInput.step = String(DPI_STEP);
+          numInput.value = String(state.dpiValues[i]);
+          numInput.disabled = !enabled;
+
+          slider.addEventListener("input", () => {
+            const v = clampDpi(slider.value);
+            state.dpiValues[i] = v;
+            numInput.value = String(v);
+            state.dpiDirty = true;
+            el.readoutDpi.textContent = `Stage ${state.dpiIndex + 1}/${state.dpiCount} · ${state.dpiValues[state.dpiIndex]} DPI`;
+            el.dpiDirtyHint.textContent = "Unsaved DPI changes — click Apply DPI to Mouse to write to hardware.";
+            el.btnApplyDpi.disabled = !enabled;
+          });
+
+          numInput.addEventListener("change", () => {
+            const v = clampDpi(numInput.value);
+            state.dpiValues[i] = v;
+            numInput.value = String(v);
+            slider.value = String(v);
+            state.dpiDirty = true;
+            render();
+          });
+
+          row.appendChild(stageBtn);
+          row.appendChild(slider);
+          row.appendChild(numInput);
+          el.dpiList.appendChild(row);
+        }
+
+        el.dpiDirtyHint.textContent = state.dpiDirty
+          ? "Unsaved DPI changes — click Apply DPI to Mouse to write to hardware."
+          : "Click a stage button to select the active DPI stage, adjust values, then click Apply DPI.";
+        el.btnApplyDpi.disabled = !enabled;
+      }
+
+      // ── Event Wiring & Auto-Reconnect ──────────────────────────────────────
+      el.btnConnect.addEventListener("click", connectMouse);
+      el.btnRefresh.addEventListener("click", syncFromMouse);
+      el.btnDisconnect.addEventListener("click", disconnectMouse);
+      el.btnApplyDpi.addEventListener("click", applyDpiSettings);
+      el.btnClearLog.addEventListener("click", () => {
+        el.log.textContent = "Log cleared.";
+      });
+
+      el.toggleAngle.addEventListener("change", (e) => {
+        writeSensorFlags({ angleSnapping: e.target.checked });
+      });
+
+      el.toggleRipple.addEventListener("change", (e) => {
+        writeSensorFlags({ rippleCorrection: e.target.checked });
+      });
+
+      async function init() {
+        render();
+
+        if (!("hid" in navigator)) {
+          showBanner(
+            "warn",
+            "WebHID is unavailable in this browser or context. Open this page in Chrome/Edge over HTTPS (e.g. GitHub Pages) or http://localhost."
+          );
+          return;
+        }
+
+        navigator.hid.addEventListener("disconnect", (ev) => {
+          if (state.device && ev.device === state.device) {
+            logLine("Mouse disconnected physically.");
+            disconnectMouse();
+            showBanner("warn", "Mouse was disconnected.");
+          }
+        });
+
+        // Auto-reconnect if already authorized in this browser
+        try {
+          const existing = await navigator.hid.getDevices();
+          const comm = existing.find(isCommInterface);
+          if (comm) {
+            logLine("Found previously authorized Furycube F1. Auto-connecting...");
+            await openTargetDevice([comm]);
+          }
+        } catch (err) {
+          logLine(`Auto-connect skipped: ${err.message}`);
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
