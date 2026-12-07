@@ -3,8 +3,9 @@
 A clean-room, single-file WebHID configurator for the **Furycube F1 / F1 Phantom** mouse (2.4G wireless `0x1D57:0xFA60` and wired USB `0x1D57:0x22C2`).
 
 ## Features
+- **Live Battery Percentage**: Displays real-time battery level and charging/full state via HID Input Report `0x03` (`usagePage 0x000A` / control interface).
 - **Key Debounce Delay**: `0ms`, `2ms`, `4ms`–`20ms` with automatic read-back verification from the mouse.
-- **Level 2 Sleep Time (Deep Sleep)**: `Disable` (`0`), `1min`–`60min`, and `255min` (4h 15m fallback if firmware ignores `0`).
+- **Level 2 Sleep Time (Deep Sleep)**: `Disable` (configurable test byte defaulting to `0xFF`, plus `0xFE`, `0x00`, or any custom `0`–`255` byte), `1min`–`60min`, and `4h 15m (Max)` (`255` / `0xFF`, the 8-bit hardware max).
 - **Level 1 Sleep Time**: `Disable`, `15s`, `30s`, `1min`–`15min`.
 - **Polling Rate**: `125Hz`, `250Hz`, `500Hz`, `1000Hz`.
 - **DPI Settings**: 1–6 configurable DPI stages (`100`–`32,000` DPI, step 50), active stage selection, and quick presets (`400`–`3200`).

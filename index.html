@@ -207,6 +207,102 @@
       font-weight: 600;
     }
 
+    .battery-wrap {
+      gap: 7px;
+    }
+
+    .battery-icon {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 24px;
+      height: 12px;
+      padding: 2px;
+      border: 1.5px solid var(--text-muted);
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .battery-icon::after {
+      content: "";
+      position: absolute;
+      right: -4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 2.5px;
+      height: 6px;
+      background: var(--text-muted);
+      border-radius: 0 1.5px 1.5px 0;
+    }
+
+    .battery-fill {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: 1px;
+      background: #475569;
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+
+    .battery-fill.high { background: var(--success); }
+    .battery-fill.mid { background: var(--warn); }
+    .battery-fill.low { background: var(--danger); }
+    .battery-fill.charging { background: #38bdf8; }
+
+    .battery-text-high { color: #86efac !important; }
+    .battery-text-mid { color: #fde68a !important; }
+    .battery-text-low { color: #fca5a5 !important; }
+    .battery-text-charging { color: #7dd3fc !important; }
+
+    .sleep2-test-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 10px;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .sleep2-select,
+    .sleep2-byte-input {
+      padding: 6px 9px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .sleep2-byte-input {
+      width: 78px;
+      text-align: right;
+    }
+
+    .sleep2-select:focus,
+    .sleep2-byte-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .sleep2-select:disabled,
+    .sleep2-byte-input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .sleep2-hex-badge {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--accent-hover);
+      min-width: 40px;
+    }
+
     .grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -614,6 +710,13 @@
       <div class="meta-item">VID/PID: <strong id="deviceIds">—</strong></div>
       <div class="meta-item">Profile: <strong id="deviceProfile">—</strong></div>
       <div class="meta-item">Firmware: <strong id="deviceFirmware">—</strong></div>
+      <div id="batteryMeta" class="meta-item battery-wrap" title="Live battery status via HID Input Report 0x03">
+        Battery:
+        <span class="battery-icon" aria-hidden="true">
+          <span id="batteryFill" class="battery-fill"></span>
+        </span>
+        <strong id="deviceBattery">—</strong>
+      </div>
     </section>
 
     <main class="grid">
@@ -635,12 +738,24 @@
         <div class="card-head">
           <div>
             <div class="card-title">Level 2 Sleep Time (Deep Sleep)</div>
-            <div class="card-desc">Time before deep sleep (requires click to wake). Packed into Report 0x05 high nibbles of bytes 4 &amp; 5 (0–255 min).</div>
+            <div class="card-desc">Time before deep sleep (requires click to wake). Packed into Report 0x05 high nibbles of bytes 4 &amp; 5 (8-bit hardware range: 0–255 min / 4h 15m max).</div>
           </div>
           <span id="readoutSleep2" class="pill-readout">—</span>
         </div>
         <div id="sleep2Group" class="seg-group" role="group" aria-label="Level 2 Sleep Time"></div>
-        <div class="hint"><strong>Disable</strong> writes <code>0</code>. If your mouse firmware ignores <code>0</code> and still enters deep sleep, select <strong>255min</strong> (4h 15m) instead.</div>
+        <div class="sleep2-test-bar">
+          <span><strong>Disable</strong> button byte:</span>
+          <select id="sleep2DisablePreset" class="sleep2-select" aria-label="Disable byte preset" disabled>
+            <option value="255">0xFF (255 · Max)</option>
+            <option value="254">0xFE (254)</option>
+            <option value="0">0x00 (0)</option>
+            <option value="custom">Custom (0–255)</option>
+          </select>
+          <input id="sleep2CustomByte" class="sleep2-byte-input" type="number" min="0" max="255" step="1" value="255" aria-label="Custom Level 2 sleep byte (0 to 255)" disabled />
+          <span id="sleep2ByteHex" class="sleep2-hex-badge">0xFF</span>
+          <button id="btnTestSleep2Byte" type="button" class="btn-secondary" style="padding:6px 12px;font-size:0.8rem;" disabled>Send Byte</button>
+        </div>
+        <div class="hint"><strong>Disable</strong> defaults to <code>0xFF</code> (255 / 4h 15m max) since <code>0x00</code> is ignored by some F1 firmwares. Pick another preset or enter any byte (<code>0</code>–<code>255</code>) to test how your firmware responds; read-back verification confirms what the mouse stored.</div>
       </section>
 
       <!-- Level 1 Sleep Time -->
@@ -750,6 +865,9 @@
       const PID_WIRED = 0x22C2;
       const COMM_USAGE_PAGE = 0x000B;
       const COMM_USAGE = 0x0000;
+      const EVENT_USAGE_PAGE = 0x000A;
+      const EVENT_USAGE = 0x0000;
+      const INPUT_REPORT_EVENT = 0x03;
 
       const HID_FILTERS = [
         { vendorId: VENDOR_ID, productId: PID_24G },
@@ -762,8 +880,9 @@
         label: `${ms}ms`,
       }));
 
+      const SLEEP2_DISABLE_PRESETS = new Set([0, 254, 255]);
       const SLEEP2_OPTIONS = [
-        { value: 0, label: "Disable" },
+        { value: "disable", label: "Disable" },
         { value: 1, label: "1min" },
         { value: 2, label: "2min" },
         { value: 3, label: "3min" },
@@ -773,8 +892,11 @@
         { value: 20, label: "20min" },
         { value: 30, label: "30min" },
         { value: 60, label: "60min" },
-        { value: 255, label: "255min" },
+        { value: 255, label: "4h 15m (Max)" },
       ];
+      const SLEEP2_NUMERIC_VALUES = new Set(
+        SLEEP2_OPTIONS.filter((o) => typeof o.value === "number").map((o) => o.value)
+      );
 
       // On F1, Report 0x05 byte 9 is in 15-second increments (1 = 15s, 2 = 30s, 4 = 1min, ...).
       const SLEEP1_OPTIONS = [
@@ -806,14 +928,21 @@
       // ── App State ──────────────────────────────────────────────────────────
       const state = {
         device: null,
+        eventDevice: null,
         busy: false,
         profileId: 1,
         firmware: null,
+        batteryPct: null,
+        batteryStatus: null,
+        batteryUpdatedAt: null,
+        lastEventHex: null,
         rawReport5: null, // Uint8Array(15)
         rawReport4: null, // Uint8Array(56)
         debounceMs: null,
         sleep1Units: null,
         sleep2Min: null,
+        sleep2DisableByte: 255,
+        sleep2LastMode: null,
         reportRate: null,
         angleSnapping: null,
         rippleCorrection: null,
@@ -838,6 +967,9 @@
         deviceIds: $("deviceIds"),
         deviceProfile: $("deviceProfile"),
         deviceFirmware: $("deviceFirmware"),
+        batteryMeta: $("batteryMeta"),
+        batteryFill: $("batteryFill"),
+        deviceBattery: $("deviceBattery"),
         readoutDebounce: $("readoutDebounce"),
         readoutSleep1: $("readoutSleep1"),
         readoutSleep2: $("readoutSleep2"),
@@ -847,6 +979,10 @@
         debounceGroup: $("debounceGroup"),
         sleep1Group: $("sleep1Group"),
         sleep2Group: $("sleep2Group"),
+        sleep2DisablePreset: $("sleep2DisablePreset"),
+        sleep2CustomByte: $("sleep2CustomByte"),
+        sleep2ByteHex: $("sleep2ByteHex"),
+        btnTestSleep2Byte: $("btnTestSleep2Byte"),
         rateGroup: $("rateGroup"),
         dpiCountGroup: $("dpiCountGroup"),
         dpiPresets: $("dpiPresets"),
@@ -863,6 +999,16 @@
 
       function hex(arr) {
         return Array.from(arr, (b) => b.toString(16).padStart(2, "0").toUpperCase()).join(" ");
+      }
+
+      function hexByte(val) {
+        return `0x${(val & 0xFF).toString(16).padStart(2, "0").toUpperCase()}`;
+      }
+
+      function clampByte(val, fallback = 255) {
+        const n = Math.round(Number(val));
+        if (!Number.isFinite(n)) return fallback;
+        return Math.max(0, Math.min(255, n));
       }
 
       function logLine(msg) {
@@ -891,8 +1037,16 @@
 
       function formatSleep2(mins) {
         if (mins === null || mins === undefined) return "—";
-        if (mins === 0) return "Disabled (0)";
-        return `${mins}min`;
+        if (mins === 255) return "4h 15m (Max · 0xFF)";
+        if (mins === 0) return "0min (0x00)";
+        return `${mins}min (${hexByte(mins)})`;
+      }
+
+      function formatBatteryStatus(status) {
+        if (status === 0x03) return "Charging";
+        if (status === 0x02) return "Full";
+        if (status === 0x01) return "Discharging";
+        return status == null ? "Unknown" : `State ${hexByte(status)}`;
       }
 
       function formatRate(code) {
@@ -907,6 +1061,73 @@
           Array.isArray(dev.collections) &&
           dev.collections.some((c) => c.usagePage === COMM_USAGE_PAGE && c.usage === COMM_USAGE)
         );
+      }
+
+      function isEventInterface(dev, productId) {
+        if (dev.vendorId !== VENDOR_ID) return false;
+        if (productId !== undefined && dev.productId !== productId) return false;
+        if (dev.productId !== PID_24G && dev.productId !== PID_WIRED) return false;
+        if (!Array.isArray(dev.collections)) return false;
+        return dev.collections.some(
+          (c) =>
+            (c.usagePage === EVENT_USAGE_PAGE && c.usage === EVENT_USAGE) ||
+            (c.usagePage !== 0x0001 &&
+              Array.isArray(c.inputReports) &&
+              c.inputReports.some((r) => r.reportId === INPUT_REPORT_EVENT))
+        );
+      }
+
+      function parseBatteryEvent(reportId, bytes) {
+        if (reportId !== INPUT_REPORT_EVENT || bytes.length < 3) return null;
+        // Standard 5B packet (Report ID 0x03 stripped by WebHID -> [deviceId, kind, status, percent])
+        if (bytes.length >= 4 && (bytes[1] === 0x40 || bytes[1] === 0x41)) {
+          return { deviceId: bytes[0], kind: bytes[1], status: bytes[2], percent: bytes[3] };
+        }
+        // Compact 4B variant ([kind, status, percent])
+        if (bytes[0] === 0x40 || bytes[0] === 0x41) {
+          return { deviceId: null, kind: bytes[0], status: bytes[1], percent: bytes[2] };
+        }
+        return null;
+      }
+
+      function handleInputReport(event) {
+        if (event.reportId !== INPUT_REPORT_EVENT) return;
+        const bytes = new Uint8Array(event.data.buffer, event.data.byteOffset, event.data.byteLength);
+        const rawHex = `${hexByte(event.reportId)} ${hex(bytes)}`;
+        const batt = parseBatteryEvent(event.reportId, bytes);
+
+        if (batt) {
+          if (batt.percent <= 100) {
+            const changed = state.batteryPct !== batt.percent || state.batteryStatus !== batt.status;
+            state.batteryPct = batt.percent;
+            state.batteryStatus = batt.status;
+            state.batteryUpdatedAt = new Date().toLocaleTimeString([], { hour12: false });
+            if (changed) {
+              logLine(`RX Battery (${rawHex}): ${batt.percent}% (${formatBatteryStatus(batt.status)})`);
+            }
+            renderBattery();
+          } else if (state.lastEventHex !== rawHex) {
+            logLine(`RX Input 0x03 ignored out-of-range battery (${rawHex})`);
+          }
+          state.lastEventHex = rawHex;
+          return;
+        }
+
+        if (state.lastEventHex !== rawHex) {
+          state.lastEventHex = rawHex;
+          logLine(`RX Input 0x03 (${bytes.length}B): ${hex(bytes)}`);
+        }
+      }
+
+      function attachInputListener(dev) {
+        if (!dev) return;
+        dev.removeEventListener("inputreport", handleInputReport);
+        dev.addEventListener("inputreport", handleInputReport);
+      }
+
+      function detachInputListener(dev) {
+        if (!dev) return;
+        dev.removeEventListener("inputreport", handleInputReport);
       }
 
       // ── Low-level WebHID Feature Report Transport ──────────────────────────
@@ -1056,7 +1277,9 @@
             mismatches.push(`Level 1 sleep: sent raw ${patch.sleep1Units}, mouse stored raw ${actual.sleep1Units}`);
           }
           if (patch.sleep2Min !== undefined && actual.sleep2Min !== patch.sleep2Min) {
-            mismatches.push(`Level 2 sleep: sent ${patch.sleep2Min}min, mouse stored ${actual.sleep2Min}min`);
+            mismatches.push(
+              `Level 2 sleep: sent ${patch.sleep2Min} (${hexByte(patch.sleep2Min)}), mouse stored ${actual.sleep2Min} (${hexByte(actual.sleep2Min)})`
+            );
           }
 
           if (mismatches.length > 0) {
@@ -1318,15 +1541,55 @@
           throw new Error("Could not find the F1 HID control interface (usagePage 0x000B). Make sure the mouse is connected via 2.4G dongle or USB cable.");
         }
 
-        if (state.device && state.device !== comm && state.device.opened) {
-          await state.device.close();
+        if (state.device && state.device !== comm) {
+          detachInputListener(state.device);
+          if (state.device.opened) await state.device.close();
+        }
+        if (state.eventDevice && state.eventDevice !== comm) {
+          detachInputListener(state.eventDevice);
+          if (state.eventDevice.opened) {
+            try {
+              await state.eventDevice.close();
+            } catch (_) {}
+          }
+          state.eventDevice = null;
         }
 
         if (!comm.opened) {
           await comm.open();
         }
         state.device = comm;
+        state.batteryPct = null;
+        state.batteryStatus = null;
+        state.batteryUpdatedAt = null;
+        state.lastEventHex = null;
+        attachInputListener(comm);
         logLine(`Opened ${comm.productName} (VID 0x${comm.vendorId.toString(16).toUpperCase()}, PID 0x${comm.productId.toString(16).toUpperCase()})`);
+
+        // Open sibling event/battery interface (usagePage 0x000A or non-boot collection with Input Report 0x03)
+        const siblingPool = candidates.filter((d) => d && d !== comm && isEventInterface(d, comm.productId));
+        const eventDev =
+          siblingPool.find((d) =>
+            d.collections.some((c) => c.usagePage === EVENT_USAGE_PAGE && c.usage === EVENT_USAGE)
+          ) || siblingPool[0] || null;
+
+        if (eventDev) {
+          try {
+            if (!eventDev.opened) await eventDev.open();
+            state.eventDevice = eventDev;
+            attachInputListener(eventDev);
+            const cols = (eventDev.collections || [])
+              .map((c) => `0x${c.usagePage.toString(16)}/0x${c.usage.toString(16)}`)
+              .join(", ");
+            logLine(`Opened battery/event interface (${cols}) — listening for Input Report 0x03.`);
+          } catch (err) {
+            logLine(`Battery/event interface open skipped: ${err.message}`);
+            state.eventDevice = null;
+          }
+        } else {
+          logLine("No separate usagePage 0x000A interface found; listening for Input Report 0x03 on control interface.");
+        }
+
         await syncFromMouse();
       }
 
@@ -1354,18 +1617,31 @@
       }
 
       async function disconnectMouse() {
+        if (state.eventDevice) {
+          detachInputListener(state.eventDevice);
+          try {
+            if (state.eventDevice.opened) await state.eventDevice.close();
+          } catch (_) {}
+          state.eventDevice = null;
+        }
         if (state.device) {
+          detachInputListener(state.device);
           try {
             if (state.device.opened) await state.device.close();
           } catch (_) {}
           logLine("Disconnected.");
         }
         state.device = null;
+        state.batteryPct = null;
+        state.batteryStatus = null;
+        state.batteryUpdatedAt = null;
+        state.lastEventHex = null;
         state.rawReport5 = null;
         state.rawReport4 = null;
         state.debounceMs = null;
         state.sleep1Units = null;
         state.sleep2Min = null;
+        state.sleep2LastMode = null;
         state.reportRate = null;
         state.angleSnapping = null;
         state.rippleCorrection = null;
@@ -1394,6 +1670,95 @@
         });
       }
 
+      function renderBattery() {
+        const connected = Boolean(state.device && state.device.opened);
+        el.deviceBattery.className = "";
+
+        if (!connected) {
+          el.batteryFill.style.width = "0%";
+          el.batteryFill.className = "battery-fill";
+          el.deviceBattery.textContent = "—";
+          el.batteryMeta.title = "Live battery status via HID Input Report 0x03";
+          return;
+        }
+
+        if (state.batteryPct === null) {
+          el.batteryFill.style.width = "0%";
+          el.batteryFill.className = "battery-fill";
+          el.deviceBattery.textContent = "Waiting…";
+          el.batteryMeta.title = "Waiting for live battery packet (Input Report 0x03) — move the mouse or wait ~2s";
+          return;
+        }
+
+        const pct = Math.max(0, Math.min(100, state.batteryPct));
+        const isCharging = state.batteryStatus === 0x03;
+        const isFull = state.batteryStatus === 0x02;
+        const levelClass = isCharging ? "charging" : pct >= 50 ? "high" : pct >= 20 ? "mid" : "low";
+
+        el.batteryFill.style.width = `${pct}%`;
+        el.batteryFill.className = `battery-fill ${levelClass}`;
+        el.deviceBattery.className = `battery-text-${levelClass}`;
+        el.deviceBattery.textContent = isCharging
+          ? `⚡ ${pct}%`
+          : isFull
+            ? `⚡ ${pct}% (Full)`
+            : `${pct}%`;
+        el.batteryMeta.title = `Battery: ${pct}% (${formatBatteryStatus(state.batteryStatus)}) · Updated ${state.batteryUpdatedAt || "just now"}`;
+      }
+
+      function renderSleep2Group(disabled) {
+        const disableHex = hexByte(state.sleep2DisableByte);
+        el.sleep2Group.innerHTML = "";
+        SLEEP2_OPTIONS.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          let isActive = false;
+          if (opt.value === "disable") {
+            btn.textContent = `Disable (${disableHex})`;
+            isActive =
+              state.sleep2Min !== null &&
+              state.sleep2Min === state.sleep2DisableByte &&
+              (state.sleep2LastMode === "disable" || !SLEEP2_NUMERIC_VALUES.has(state.sleep2Min));
+          } else {
+            btn.textContent = opt.label;
+            isActive =
+              state.sleep2Min === opt.value &&
+              !(state.sleep2LastMode === "disable" && state.sleep2DisableByte === opt.value);
+          }
+          btn.className = "seg-btn" + (isActive ? " active" : "");
+          btn.disabled = disabled;
+          btn.addEventListener("click", () => {
+            if (opt.value === "disable") {
+              const byteVal = clampByte(state.sleep2DisableByte, 255);
+              state.sleep2LastMode = "disable";
+              writeReport5AndVerify(
+                { sleep2Min: byteVal },
+                `Level 2 Sleep Disable (${hexByte(byteVal)} / ${byteVal}min)`
+              );
+            } else {
+              state.sleep2LastMode = "preset";
+              writeReport5AndVerify(
+                { sleep2Min: opt.value },
+                opt.value === 255 ? "Level 2 Sleep 4h 15m (Max · 0xFF)" : `Level 2 Sleep ${opt.value}min`
+              );
+            }
+          });
+          el.sleep2Group.appendChild(btn);
+        });
+
+        const presetVal = SLEEP2_DISABLE_PRESETS.has(state.sleep2DisableByte)
+          ? String(state.sleep2DisableByte)
+          : "custom";
+        el.sleep2DisablePreset.value = presetVal;
+        el.sleep2DisablePreset.disabled = disabled;
+        if (document.activeElement !== el.sleep2CustomByte) {
+          el.sleep2CustomByte.value = String(state.sleep2DisableByte);
+        }
+        el.sleep2CustomByte.disabled = disabled;
+        el.sleep2ByteHex.textContent = disableHex;
+        el.btnTestSleep2Byte.disabled = disabled;
+      }
+
       function render() {
         const connected = Boolean(state.device && state.device.opened);
         const controlsDisabled = !connected || state.busy;
@@ -1414,6 +1779,7 @@
           : "—";
         el.deviceProfile.textContent = connected ? `#${state.profileId}` : "—";
         el.deviceFirmware.textContent = connected ? state.firmware || "—" : "—";
+        renderBattery();
 
         el.readoutDebounce.textContent = state.debounceMs !== null ? `${state.debounceMs}ms` : "—";
         el.readoutSleep1.textContent = formatSleep1(state.sleep1Units);
@@ -1435,17 +1801,7 @@
           (ms) => writeReport5AndVerify({ debounceMs: ms }, `Debounce ${ms}ms`)
         );
 
-        buildSegmentedGroup(
-          el.sleep2Group,
-          SLEEP2_OPTIONS,
-          state.sleep2Min,
-          controlsDisabled,
-          (mins) =>
-            writeReport5AndVerify(
-              { sleep2Min: mins },
-              mins === 0 ? "Level 2 Sleep Disabled" : `Level 2 Sleep ${mins}min`
-            )
-        );
+        renderSleep2Group(controlsDisabled);
 
         buildSegmentedGroup(
           el.sleep1Group,
@@ -1593,6 +1949,46 @@
         writeSensorFlags({ rippleCorrection: e.target.checked });
       });
 
+      el.sleep2DisablePreset.addEventListener("change", (e) => {
+        const val = e.target.value;
+        if (val === "custom") {
+          el.sleep2CustomByte.focus();
+          el.sleep2CustomByte.select();
+          return;
+        }
+        state.sleep2DisableByte = clampByte(val, 255);
+        el.sleep2CustomByte.value = String(state.sleep2DisableByte);
+        render();
+      });
+
+      el.sleep2CustomByte.addEventListener("input", () => {
+        const raw = el.sleep2CustomByte.value.trim();
+        if (raw === "") return;
+        const clamped = clampByte(raw, state.sleep2DisableByte);
+        state.sleep2DisableByte = clamped;
+        el.sleep2ByteHex.textContent = hexByte(clamped);
+        el.sleep2DisablePreset.value = SLEEP2_DISABLE_PRESETS.has(clamped) ? String(clamped) : "custom";
+        const disableBtn = el.sleep2Group.querySelector(".seg-btn");
+        if (disableBtn) disableBtn.textContent = `Disable (${hexByte(clamped)})`;
+      });
+
+      el.sleep2CustomByte.addEventListener("change", () => {
+        state.sleep2DisableByte = clampByte(el.sleep2CustomByte.value, state.sleep2DisableByte);
+        el.sleep2CustomByte.value = String(state.sleep2DisableByte);
+        render();
+      });
+
+      el.btnTestSleep2Byte.addEventListener("click", () => {
+        const byteVal = clampByte(el.sleep2CustomByte.value, state.sleep2DisableByte);
+        state.sleep2DisableByte = byteVal;
+        state.sleep2LastMode = "disable";
+        el.sleep2CustomByte.value = String(byteVal);
+        writeReport5AndVerify(
+          { sleep2Min: byteVal },
+          `Level 2 Sleep Test Byte ${hexByte(byteVal)} (${byteVal}min)`
+        );
+      });
+
       async function init() {
         render();
 
@@ -1605,7 +2001,10 @@
         }
 
         navigator.hid.addEventListener("disconnect", (ev) => {
-          if (state.device && ev.device === state.device) {
+          if (
+            (state.device && ev.device === state.device) ||
+            (state.eventDevice && ev.device === state.eventDevice)
+          ) {
             logLine("Mouse disconnected physically.");
             disconnectMouse();
             showBanner("warn", "Mouse was disconnected.");
@@ -1618,7 +2017,7 @@
           const comm = existing.find(isCommInterface);
           if (comm) {
             logLine("Found previously authorized Furycube F1. Auto-connecting...");
-            await openTargetDevice([comm]);
+            await openTargetDevice(existing);
           }
         } catch (err) {
           logLine(`Auto-connect skipped: ${err.message}`);
