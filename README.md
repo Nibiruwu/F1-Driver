@@ -1,6 +1,9 @@
 # Furycube F1 WebHID Configurator
 
 A clean-room, single-file WebHID configurator for the **Furycube F1 / F1 Phantom** mouse (2.4G wireless `0x1D57:0xFA60` and wired USB `0x1D57:0x22C2`).
+This driver was created because the official Web Driver does not have the 0ms debounce.
+
+Access it at **https://nibiruwu.github.io/F1-Driver/**
 
 ## Features
 - **Live Battery Percentage**: Displays real-time battery level and charging/full state via HID Input Report `0x03` (`usagePage 0x000A` / control interface).
