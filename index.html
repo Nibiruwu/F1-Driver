@@ -759,19 +759,32 @@
       </section>
 
       <!-- Level 1 Sleep Time -->
-      <section class="card">
+      <section class="card full">
         <div class="card-head">
           <div>
             <div class="card-title">Level 1 Sleep Time</div>
-            <div class="card-desc">Light idle sleep (wakes on mouse movement). Report 0x05 byte 9 (15-second units on F1).</div>
+            <div class="card-desc">Light idle sleep (wakes on mouse movement). Report 0x05 byte 9 (8-bit hardware range: 0–255 in 15-second units / 1h 3m 45s max).</div>
           </div>
           <span id="readoutSleep1" class="pill-readout">—</span>
         </div>
         <div id="sleep1Group" class="seg-group" role="group" aria-label="Level 1 Sleep Time"></div>
+        <div class="sleep2-test-bar">
+          <span><strong>Disable</strong> button byte:</span>
+          <select id="sleep1DisablePreset" class="sleep2-select" aria-label="Level 1 Disable byte preset" disabled>
+            <option value="255">0xFF (255 · Max)</option>
+            <option value="254">0xFE (254)</option>
+            <option value="0">0x00 (0)</option>
+            <option value="custom">Custom (0–255)</option>
+          </select>
+          <input id="sleep1CustomByte" class="sleep2-byte-input" type="number" min="0" max="255" step="1" value="255" aria-label="Custom Level 1 sleep byte (0 to 255, 15s units)" disabled />
+          <span id="sleep1ByteHex" class="sleep2-hex-badge">0xFF · 1h 3m 45s</span>
+          <button id="btnTestSleep1Byte" type="button" class="btn-secondary" style="padding:6px 12px;font-size:0.8rem;" disabled>Send Byte</button>
+        </div>
+        <div class="hint"><strong>Disable</strong> defaults to <code>0xFF</code> (255 units / 1h 3m 45s max). Pick a preset or enter any byte (<code>0</code>–<code>255</code>, each unit = 15s) to test custom timers; read-back verification confirms what the mouse stored.</div>
       </section>
 
       <!-- Polling Rate -->
-      <section class="card">
+      <section class="card full">
         <div class="card-head">
           <div>
             <div class="card-title">Polling Rate</div>
@@ -898,9 +911,10 @@
         SLEEP2_OPTIONS.filter((o) => typeof o.value === "number").map((o) => o.value)
       );
 
-      // On F1, Report 0x05 byte 9 is in 15-second increments (1 = 15s, 2 = 30s, 4 = 1min, ...).
+      // On F1, Report 0x05 byte 9 is in 15-second increments (1 = 15s, 2 = 30s, 4 = 1min, ..., 255 = 1h 3m 45s).
+      const SLEEP1_DISABLE_PRESETS = new Set([0, 254, 255]);
       const SLEEP1_OPTIONS = [
-        { value: 0, label: "Disable" },
+        { value: "disable", label: "Disable" },
         { value: 1, label: "15s" },
         { value: 2, label: "30s" },
         { value: 4, label: "1min" },
@@ -909,7 +923,14 @@
         { value: 20, label: "5min" },
         { value: 40, label: "10min" },
         { value: 60, label: "15min" },
+        { value: 80, label: "20min" },
+        { value: 120, label: "30min" },
+        { value: 240, label: "60min" },
+        { value: 255, label: "1h 3m 45s (Max)" },
       ];
+      const SLEEP1_NUMERIC_VALUES = new Set(
+        SLEEP1_OPTIONS.filter((o) => typeof o.value === "number").map((o) => o.value)
+      );
 
       const RATE_OPTIONS = [
         { value: 8, label: "125Hz" },
@@ -940,6 +961,8 @@
         rawReport4: null, // Uint8Array(56)
         debounceMs: null,
         sleep1Units: null,
+        sleep1DisableByte: 255,
+        sleep1LastMode: null,
         sleep2Min: null,
         sleep2DisableByte: 255,
         sleep2LastMode: null,
@@ -978,6 +1001,10 @@
         readoutSensor: $("readoutSensor"),
         debounceGroup: $("debounceGroup"),
         sleep1Group: $("sleep1Group"),
+        sleep1DisablePreset: $("sleep1DisablePreset"),
+        sleep1CustomByte: $("sleep1CustomByte"),
+        sleep1ByteHex: $("sleep1ByteHex"),
+        btnTestSleep1Byte: $("btnTestSleep1Byte"),
         sleep2Group: $("sleep2Group"),
         sleep2DisablePreset: $("sleep2DisablePreset"),
         sleep2CustomByte: $("sleep2CustomByte"),
@@ -1026,13 +1053,25 @@
         el.banner.className = "banner hidden";
       }
 
+      function formatSleep1Duration(units) {
+        const secs = units * 15;
+        if (secs === 0) return "0s";
+        if (secs < 60) return `${secs}s`;
+        const hours = Math.floor(secs / 3600);
+        const mins = Math.floor((secs % 3600) / 60);
+        const remSecs = secs % 60;
+        const parts = [];
+        if (hours > 0) parts.push(`${hours}h`);
+        if (mins > 0) parts.push(hours === 0 && remSecs === 0 ? `${mins}min` : `${mins}m`);
+        if (remSecs > 0) parts.push(`${remSecs}s`);
+        return parts.join(" ");
+      }
+
       function formatSleep1(units) {
         if (units === null || units === undefined) return "—";
-        if (units === 0) return "Disabled (0)";
-        const secs = units * 15;
-        if (secs < 60) return `${secs}s (raw ${units})`;
-        const mins = secs / 60;
-        return `${Number.isInteger(mins) ? mins : mins.toFixed(2)}min (raw ${units})`;
+        if (units === 255) return "1h 3m 45s (Max · 0xFF)";
+        if (units === 0) return "0s (0x00)";
+        return `${formatSleep1Duration(units)} (${hexByte(units)})`;
       }
 
       function formatSleep2(mins) {
@@ -1274,7 +1313,9 @@
             mismatches.push(`debounce: sent ${patch.debounceMs}ms, mouse stored ${actual.debounceMs}ms`);
           }
           if (patch.sleep1Units !== undefined && actual.sleep1Units !== patch.sleep1Units) {
-            mismatches.push(`Level 1 sleep: sent raw ${patch.sleep1Units}, mouse stored raw ${actual.sleep1Units}`);
+            mismatches.push(
+              `Level 1 sleep: sent ${patch.sleep1Units} (${hexByte(patch.sleep1Units)}), mouse stored ${actual.sleep1Units} (${hexByte(actual.sleep1Units)})`
+            );
           }
           if (patch.sleep2Min !== undefined && actual.sleep2Min !== patch.sleep2Min) {
             mismatches.push(
@@ -1640,6 +1681,7 @@
         state.rawReport4 = null;
         state.debounceMs = null;
         state.sleep1Units = null;
+        state.sleep1LastMode = null;
         state.sleep2Min = null;
         state.sleep2LastMode = null;
         state.reportRate = null;
@@ -1704,6 +1746,61 @@
             ? `⚡ ${pct}% (Full)`
             : `${pct}%`;
         el.batteryMeta.title = `Battery: ${pct}% (${formatBatteryStatus(state.batteryStatus)}) · Updated ${state.batteryUpdatedAt || "just now"}`;
+      }
+
+      function renderSleep1Group(disabled) {
+        const disableHex = hexByte(state.sleep1DisableByte);
+        el.sleep1Group.innerHTML = "";
+        SLEEP1_OPTIONS.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          let isActive = false;
+          if (opt.value === "disable") {
+            btn.textContent = `Disable (${disableHex})`;
+            isActive =
+              state.sleep1Units !== null &&
+              state.sleep1Units === state.sleep1DisableByte &&
+              (state.sleep1LastMode === "disable" || !SLEEP1_NUMERIC_VALUES.has(state.sleep1Units));
+          } else {
+            btn.textContent = opt.label;
+            isActive =
+              state.sleep1Units === opt.value &&
+              !(state.sleep1LastMode === "disable" && state.sleep1DisableByte === opt.value);
+          }
+          btn.className = "seg-btn" + (isActive ? " active" : "");
+          btn.disabled = disabled;
+          btn.addEventListener("click", () => {
+            if (opt.value === "disable") {
+              const byteVal = clampByte(state.sleep1DisableByte, 255);
+              state.sleep1LastMode = "disable";
+              writeReport5AndVerify(
+                { sleep1Units: byteVal },
+                `Level 1 Sleep Disable (${hexByte(byteVal)} / ${formatSleep1Duration(byteVal)})`
+              );
+            } else {
+              state.sleep1LastMode = "preset";
+              writeReport5AndVerify(
+                { sleep1Units: opt.value },
+                opt.value === 255
+                  ? "Level 1 Sleep 1h 3m 45s (Max · 0xFF)"
+                  : `Level 1 Sleep ${formatSleep1(opt.value)}`
+              );
+            }
+          });
+          el.sleep1Group.appendChild(btn);
+        });
+
+        const presetVal = SLEEP1_DISABLE_PRESETS.has(state.sleep1DisableByte)
+          ? String(state.sleep1DisableByte)
+          : "custom";
+        el.sleep1DisablePreset.value = presetVal;
+        el.sleep1DisablePreset.disabled = disabled;
+        if (document.activeElement !== el.sleep1CustomByte) {
+          el.sleep1CustomByte.value = String(state.sleep1DisableByte);
+        }
+        el.sleep1CustomByte.disabled = disabled;
+        el.sleep1ByteHex.textContent = `${disableHex} · ${formatSleep1Duration(state.sleep1DisableByte)}`;
+        el.btnTestSleep1Byte.disabled = disabled;
       }
 
       function renderSleep2Group(disabled) {
@@ -1803,17 +1900,7 @@
 
         renderSleep2Group(controlsDisabled);
 
-        buildSegmentedGroup(
-          el.sleep1Group,
-          SLEEP1_OPTIONS,
-          state.sleep1Units,
-          controlsDisabled,
-          (units) =>
-            writeReport5AndVerify(
-              { sleep1Units: units },
-              `Level 1 Sleep ${formatSleep1(units)}`
-            )
-        );
+        renderSleep1Group(controlsDisabled);
 
         buildSegmentedGroup(
           el.rateGroup,
@@ -1947,6 +2034,46 @@
 
       el.toggleRipple.addEventListener("change", (e) => {
         writeSensorFlags({ rippleCorrection: e.target.checked });
+      });
+
+      el.sleep1DisablePreset.addEventListener("change", (e) => {
+        const val = e.target.value;
+        if (val === "custom") {
+          el.sleep1CustomByte.focus();
+          el.sleep1CustomByte.select();
+          return;
+        }
+        state.sleep1DisableByte = clampByte(val, 255);
+        el.sleep1CustomByte.value = String(state.sleep1DisableByte);
+        render();
+      });
+
+      el.sleep1CustomByte.addEventListener("input", () => {
+        const raw = el.sleep1CustomByte.value.trim();
+        if (raw === "") return;
+        const clamped = clampByte(raw, state.sleep1DisableByte);
+        state.sleep1DisableByte = clamped;
+        el.sleep1ByteHex.textContent = `${hexByte(clamped)} · ${formatSleep1Duration(clamped)}`;
+        el.sleep1DisablePreset.value = SLEEP1_DISABLE_PRESETS.has(clamped) ? String(clamped) : "custom";
+        const disableBtn = el.sleep1Group.querySelector(".seg-btn");
+        if (disableBtn) disableBtn.textContent = `Disable (${hexByte(clamped)})`;
+      });
+
+      el.sleep1CustomByte.addEventListener("change", () => {
+        state.sleep1DisableByte = clampByte(el.sleep1CustomByte.value, state.sleep1DisableByte);
+        el.sleep1CustomByte.value = String(state.sleep1DisableByte);
+        render();
+      });
+
+      el.btnTestSleep1Byte.addEventListener("click", () => {
+        const byteVal = clampByte(el.sleep1CustomByte.value, state.sleep1DisableByte);
+        state.sleep1DisableByte = byteVal;
+        state.sleep1LastMode = "disable";
+        el.sleep1CustomByte.value = String(byteVal);
+        writeReport5AndVerify(
+          { sleep1Units: byteVal },
+          `Level 1 Sleep Test Byte ${hexByte(byteVal)} (${formatSleep1Duration(byteVal)})`
+        );
       });
 
       el.sleep2DisablePreset.addEventListener("change", (e) => {
